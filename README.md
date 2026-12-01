@@ -15,6 +15,12 @@ Link: **https://alta-ship-it.github.io/pattern-maker/produksi/**
 
 Aplikasi ini mencakup SK/PO per warna × size, catatan marker, pembuatan ikat + label QR (stiker A4 isi 24 atau thermal 50×30), scan QR pakai kamera HP untuk mencatat proses dan penjahit, status produksi, gaji borongan otomatis (rekap + slip PDF), serta laporan cutting dan laporan produksi. Data disimpan di Google Sheets milik sendiri lewat Apps Script. Cara pasangnya ada di [produksi/PANDUAN.md](produksi/PANDUAN.md). Aplikasinya juga punya mode coba yang langsung bisa dipakai tanpa setup.
 
+## Marker Puzzle (`/marker`)
+
+Link: **https://alta-ship-it.github.io/pattern-maker/marker/**
+
+Di Marker Puzzle, potongan pola size S–2XL disusun sendiri di atas kain dengan cara digeser seperti puzzle. Kainnya bisa tubular (2 lapis) atau terbuka (1 lapis), dan lebarnya bisa diisi dalam inch atau cm. Setiap potongan bisa diputar 180°, dicerminkan atau dipindah sisi, dan untuk kain tubular bisa dipilih **on fold** (di tepi lipatan, hasilnya 1 potongan) atau **2 lapis** (hasilnya 2 potongan). Aplikasi langsung menghitung jumlah kaos per size, panjang kain terpakai, dan efisiensi. Potongan yang bertabrakan atau keluar kain ditandai merah. Tombol **Rapatkan** mendorong semua potongan ke atas. Hasilnya bisa diekspor sebagai **PDF 1:1 untuk plotter** atau gambar. Pola dan size chart diambil dari Pattern Maker.
+
 ## Upload file dari client
 
 Di bagian **Upload file dari client** Kakak bisa memasukkan file dari client:

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marker Puzzle — Susun Pola di Kain</title>
+<style>
+  :root { --ink:#1d1b20; --mute:#6b6670; --line:#e4e0e6; --bg:#faf8f5; --acc:#8a3b5c; --acc2:#f3e6ec; --fab:#f1ece2; --fold:#6b5f48; --bad:#c62828; --ok:#2e7d32; }
+  * { box-sizing:border-box; min-width:0; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display:flex; flex-direction:column; height:100dvh; overflow:hidden; }
+  header { padding:calc(8px + env(safe-area-inset-top)) 12px 8px; background:#fff; border-bottom:1px solid var(--line); }
+  .top { display:flex; align-items:center; gap:8px; }
+  .top h1 { font-size:16px; margin:0; flex:1; }
+  .top a { color:var(--acc); font-size:13px; text-decoration:none; }
+  .stats { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; font-size:12.5px; }
+  .stats span { background:var(--acc2); color:var(--acc); padding:3px 8px; border-radius:99px; white-space:nowrap; }
+  .stats span.bad { background:#fdecea; color:var(--bad); }
+  .stats span.ok { background:#e6f4ea; color:var(--ok); }
+  #wrap { flex:1; overflow:auto; position:relative; background:#ebe7e0; touch-action:pan-y; }
+  #svg { display:block; margin:0 auto; touch-action:none; }
+  .piece { cursor:grab; }
+  .piece.sel polygon { stroke-width:0.45; }
+  .toolbar { display:flex; gap:6px; overflow-x:auto; padding:8px 10px; background:#fff; border-top:1px solid var(--line); }
+  .toolbar button, .btn { flex:0 0 auto; border:1px solid var(--acc); background:#fff; color:var(--acc); border-radius:10px; padding:8px 11px; font-size:14px; min-height:42px; cursor:pointer; }
+  .toolbar button.solid, .btn.solid { background:var(--acc); color:#fff; }
+  .toolbar button:disabled { opacity:.35; }
+  .palette { background:#fff; border-top:1px solid var(--line); padding:6px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .sizes { display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; }
+  .sizes button { border:1px solid var(--line); background:#fff; border-radius:99px; padding:6px 12px; min-height:36px; font-weight:700; cursor:pointer; }
+  .sizes button.on { color:#fff; border-color:transparent; }
+  .pieces { display:flex; gap:6px; overflow-x:auto; }
+  .pieces button { flex:0 0 auto; border:1px dashed #bbb; background:#fafafa; border-radius:10px; padding:4px 8px; min-height:56px; cursor:pointer; display:flex; align-items:center; gap:6px; font-size:13px; }
+  .pieces svg { width:38px; height:38px; }
+  .pieces small { display:block; color:var(--mute); font-size:11px; }
+  dialog { border:none; border-radius:14px; padding:16px; width:min(420px, 94vw); }
+  dialog::backdrop { background:#0006; }
+  dialog h2 { margin:0 0 10px; font-size:17px; }
+  label.f { display:block; font-size:12.5px; color:var(--mute); margin:10px 0 3px; }
+  input, select { width:100%; padding:9px; border:1px solid var(--line); border-radius:9px; font:inherit; font-size:16px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chips button { border:1px solid var(--line); background:#fff; border-radius:99px; padding:7px 12px; min-height:38px; cursor:pointer; }
+  .chips button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; }
+  td, th { padding:5px 6px; border-bottom:1px solid var(--line); text-align:left; }
+  td.n, th.n { text-align:right; }
+  .muted { color:var(--mute); font-size:12.5px; }
+  .toast { position:fixed; left:50%; bottom:180px; transform:translateX(-50%); background:#222; color:#fff; padding:9px 14px; border-radius:10px; font-size:14px; z-index:30; max-width:90vw; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>🧩 Marker Puzzle</h1>
+    <a href="#" id="openSet">⚙ Kain</a>
+    <a href="#" id="openCount">📋 Hitungan</a>
+    <a href="../">Pola ↗</a>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+<div id="wrap"><svg id="svg" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif"></svg></div>
+<div class="toolbar" id="tools">
+  <button id="tRot" title="Putar 180°">⟲ 180°</button>
+  <button id="tMir" title="Cermin / pindah sisi">⇋ Cermin</button>
+  <button id="tFold">Fold / 2 lapis</button>
+  <button id="tDup">⧉ Duplikat</button>
+  <button id="tDel">🗑 Hapus</button>
+  <button id="tCompact" class="solid">⇡ Rapatkan</button>
+  <button id="tZoomOut">−</button><button id="tZoomIn">+</button>
+  <button id="tPdf">⬇ PDF 1:1</button>
+  <button id="tPng">⬇ Gambar</button>
+  <button id="tClear">Kosongkan</button>
+</div>
+<div class="palette">
+  <div class="sizes" id="sizes"></div>
+  <div class="pieces" id="pieces"></div>
+</div>
+
+<dialog id="dSet">
+  <h2>Pengaturan kain & pola</h2>
+  <label class="f">Jenis kain</label>
+  <div class="chips" id="fType"><button data-v="tubular">Tubular (2 lapis)</button><button data-v="open">Terbuka (1 lapis)</button></div>
+  <div class="row">
+    <div style="flex:1"><label class="f" id="wLabel">Lebar</label><input id="fW" type="number" step="0.1" inputmode="decimal"></div>
+    <div style="width:110px"><label class="f">Satuan</label><select id="fU"><option value="in">inch (")</option><option value="cm">cm</option></select></div>
+  </div>
+  <label class="f">Panjang kain (cm)</label><input id="fL" type="number" inputmode="numeric">
+  <label class="f">Model pola</label><select id="fModel"></select>
+  <div class="row">
+    <div style="flex:1"><label class="f">Kampuh (cm)</label><input id="fSa" type="number" step="0.1"></div>
+    <div style="flex:1"><label class="f">Kelim (cm)</label><input id="fHem" type="number" step="0.5"></div>
+    <div style="flex:1"><label class="f">Pola + (cm)</label><input id="fAim" type="number" step="0.5"></div>
+  </div>
+  <p class="muted" id="srcNote"></p>
+  <div class="row" style="margin-top:12px"><button class="btn" id="dSetCancel">Batal</button><button class="btn solid" id="dSetOk" style="flex:1">Terapkan</button></div>
+</dialog>
+
+<dialog id="dCount">
+  <h2>Hitungan per size</h2>
+  <div id="countBody"></div>
+  <p class="muted">Tubular: on fold = 1 potongan, 2 lapis = 2 potongan. Kain terbuka: 1 taruh = 1 potongan.</p>
+  <button class="btn solid" onclick="this.closest('dialog').close()" style="width:100%;margin-top:8px">Tutup</button>
+</dialog>
+
+<script src="../lib/jspdf.umd.min.js"></script>
+<script src="../engine.js"></script>
+<script src="../pdf.js"></script>
+<script src="marker.js"></script>
+</body>
+</html>
