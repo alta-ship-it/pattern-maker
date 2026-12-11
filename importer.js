@@ -150,7 +150,8 @@
   const UNIT_WORDS = /^(size|sizes|ukuran|uk|cm|em|crn|inch|in|:|-|—|tabel|chart)$/i;
 
   function parseText(text) {
-    const lines = String(text).split(/\r?\n/).map((l) => norm(l.replace(/[|[\]{}()“”"_=:;]/g, " "))).filter(Boolean);
+    // "73:5" -> 73.5 (OCR reads the decimal point as a colon)
+    const lines = String(text).replace(/(\d)[:;](\d)/g, "$1.$2").split(/\r?\n/).map((l) => norm(l.replace(/[|[\]{}()“”"_=:;]/g, " "))).filter(Boolean);
     // A) a line holding the sizes, then "LABEL v v v" lines
     for (let i = 0; i < lines.length; i++) {
       let toks = lines[i].split(" ");
@@ -204,6 +205,31 @@
     // B) lines starting with a size: "M 59 68 50 62", header line before them
     const sizeLines = lines.map((l, i) => [l, i]).filter(([l]) => isSize(l.split(" ")[0]));
     if (sizeLines.length >= 2) {
+      // Legend "A - Panjang Badan ... / B - Lebar Bahu ..." (size chart with lettered columns): when the legend has as many
+      // entries as each size row has numbers, the columns follow the legend order. OCR often garbles the short header line
+      // but reads the longer legend lines, so this keeps the columns from shifting.
+      const leg = {};
+      for (const l of lines) {
+        const m = l.match(/(?:^|\s)([A-H])\s*[-–—.]\s*([A-Za-z].*)$/);
+        if (!m || leg[m[1]]) continue;
+        const head = m[2].split(/\s[-–—]\s|\s—|—|,|\sdari\s|\sbagian\s|\sfrom\s/i)[0];
+        const lab = matchLabel(head);
+        if (lab) leg[m[1]] = { lab, label: m[2] };
+      }
+      const letters = "ABCDEFGH".split("").filter((c, k, arr) => leg[c] && arr.slice(0, k).every((x) => leg[x]));
+      if (letters.length >= 2) {
+        const cnt = sizeLines.map(([l]) => mergeSplit(l.split(" ").slice(1).map(num).filter((v) => v !== null), letters.length).length);
+        if (cnt.filter((n) => n === letters.length).length >= Math.ceil(cnt.length / 2)) {
+          const sizes = [], cols = letters.map(() => []);
+          for (const [l] of sizeLines) {
+            const t = l.split(" ");
+            sizes.push(sizeName(t[0]));
+            const nums = mergeSplit(t.slice(1).map(num).filter((v) => v !== null), letters.length);
+            letters.forEach((_, c) => cols[c].push(nums.length === letters.length && nums[c] != null ? nums[c] : null));
+          }
+          return { sizes, rows: letters.map((c, k) => ({ lab: leg[c].lab, label: leg[c].label, values: cols[k] })) };
+        }
+      }
       const first = sizeLines[0][1];
       for (let h = first - 1; h >= Math.max(0, first - 3); h--) {
         const heads = allLabels(lines[h]);
@@ -240,7 +266,10 @@
   // OCR slips like "230" for 23 or "558" for 58: repair using the field range and the neighbours
   function repairRow(vals, key) {
     const [lo, hi] = RANGE[key] || [0, 1e9];
-    const cands = (v) => { const s = String(v).replace(".", ""); return [v, v / 10, parseFloat(s.slice(1)), parseFloat(s.slice(0, -1)), v / 100].filter((c) => isFinite(c) && c > 0); };
+    // "5385" for 53.5: OCR often reads the decimal point as an 8
+    const cands = (v) => { const s = String(v).replace(".", ""), out = [v, v / 10, parseFloat(s.slice(1)), parseFloat(s.slice(0, -1)), v / 100];
+      for (let k = 1; k < s.length - 1; k++) if (s[k] === "8") out.push(parseFloat(s.slice(0, k) + "." + s.slice(k + 1)));
+      return out.filter((c) => isFinite(c) && c > 0); };
     const expect = (arr, i) => {
       const L = arr.slice(0, i).filter((x) => x != null), R = arr.slice(i + 1).filter((x) => x != null);
       const l = L[L.length - 1], r = R[0];
@@ -326,6 +355,13 @@
         notes.push(`"${f.label}" sepertinya lingkar penuh → dibagi 2 jadi ukuran flat.`);
       }
       sizes.forEach((s, i) => (chart[s][f.k] = v[i] != null ? v[i] : exFor(s, i)[f.k]));
+    }
+    // Sleeve measured from the centre back neck (e.g. "dari tengah leher ke ujung lengan"): the pattern's sleeve starts at the
+    // shoulder seam, so take off half the shoulder width.
+    const sl = byKey.sleeve, sh = byKey.shoulder;
+    if (sl && sh && fieldKeys.includes("shoulder") && /tengah leher|center back|centre back|\bcb\b|cbn|back neck/i.test(sl.label)) {
+      sizes.forEach((s) => { const a = chart[s].sleeve, b = chart[s].shoulder; if (a > 0 && b > 0) chart[s].sleeve = Math.round((a - b / 2) * 10) / 10; });
+      notes.push('"Panjang lengan" di file diukur dari tengah leher → dikurangi setengah lebar bahu supaya diukur dari jahitan bahu.');
     }
     return { chart, notes, matched: Object.keys(byKey) };
   }
